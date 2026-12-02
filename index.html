@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111827">
+<title>Color Match</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; min-height:100%; background:#111827; color:#fff; }
+  body { min-height:100svh; overflow:hidden; }
+  button { font:inherit; border:0; cursor:pointer; touch-action:manipulation; }
+  .screen { min-height:100svh; width:100%; display:none; padding: max(24px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom)); }
+  .screen.active { display:flex; }
+  #menu, #countdown, #result { flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  #menu { background: radial-gradient(circle at 50% 35%, #374151, #111827 65%); }
+  h1 { font-size:clamp(42px, 12vw, 68px); line-height:1; margin:0 0 14px; letter-spacing:-2px; }
+  .subtitle { color:#cbd5e1; font-size:17px; line-height:1.5; max-width:320px; margin:0 0 32px; }
+  .main-btn { min-width:190px; padding:17px 30px; border-radius:18px; background:#fff; color:#111827; font-size:19px; font-weight:800; box-shadow:0 8px 24px #0003; }
+  .secondary-btn { padding:14px 22px; border-radius:15px; background:#334155; color:#fff; font-weight:700; }
+  #countdown { background:var(--target, #777); color:#fff; text-shadow:0 2px 12px #0008; }
+  #countdown .hint { font-size:18px; font-weight:650; }
+  #count { font-size:clamp(100px, 30vw, 170px); font-weight:900; line-height:1; margin-top:12px; }
+  #game { flex-direction:column; gap:15px; background:#f8fafc; color:#111827; padding-top:max(18px, env(safe-area-inset-top)); }
+  .game-head { text-align:center; font-size:14px; font-weight:700; color:#64748b; letter-spacing:.08em; text-transform:uppercase; }
+  .stats { display:flex; justify-content:center; gap:18px; color:#475569; font-size:13px; font-weight:800; }
+  .stats strong { color:#111827; font-variant-numeric:tabular-nums; }
+  .best-line { color:#cbd5e1; font-size:14px; margin-top:18px; }
+  .result-stats { display:flex; justify-content:center; gap:22px; color:#475569; font-size:13px; font-weight:700; }
+  .result-stats strong { display:block; color:#111827; font-size:21px; margin-top:3px; }
+  #preview { flex:1 1 44%; min-height:180px; width:100%; max-height:44svh; border-radius:22px; background:rgb(128,128,128); border:2px solid #e2e8f0; box-shadow:0 8px 25px #0f172a18; }
+  .controls { width:100%; background:#fff; border:1px solid #e2e8f0; border-radius:22px; padding:16px 16px 13px; box-shadow:0 8px 25px #0f172a0d; }
+  .control-row { display:grid; grid-template-columns:28px 1fr 44px; align-items:center; gap:10px; margin:9px 0 14px; }
+  .channel { font-weight:900; font-size:18px; }
+  .r { color:#dc2626; } .g { color:#16a34a; } .b { color:#2563eb; }
+  input[type=range] {
+    --fill: 50%;
+    --track-color: #64748b;
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:30px; margin:0; background:transparent;
+    touch-action:pan-y;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height:10px; border-radius:999px;
+    background:linear-gradient(to right, var(--track-color) 0%, var(--track-color) var(--fill), #e2e8f0 var(--fill), #e2e8f0 100%);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; appearance:none;
+    width:24px; height:24px; margin-top:-7px; border-radius:50%;
+    background:var(--track-color); border:3px solid white;
+    box-shadow:0 1px 5px #0f172a55;
+  }
+  input[type=range]::-moz-range-track { height:10px; border-radius:999px; background:#e2e8f0; }
+  input[type=range]::-moz-range-progress { height:10px; border-radius:999px; background:var(--track-color); }
+  input[type=range]::-moz-range-thumb {
+    width:18px; height:18px; border-radius:50%; background:var(--track-color);
+    border:3px solid white; box-shadow:0 1px 5px #0f172a55;
+  }
+  #red { --track-color:#ef4444; }
+  #green { --track-color:#22c55e; }
+  #blue { --track-color:#3b82f6; }
+  .value { text-align:right; font-variant-numeric:tabular-nums; font-weight:800; color:#334155; }
+  .check-btn { width:100%; margin-top:4px; padding:15px; border-radius:15px; background:#111827; color:white; font-size:17px; font-weight:800; }
+  .small-note { text-align:center; color:#64748b; font-size:12px; margin:10px 0 0; }
+  #result { background:#f8fafc; color:#111827; justify-content:flex-start; padding-top:max(34px, env(safe-area-inset-top)); gap:15px; }
+  #result h2 { font-size:30px; margin:0; }
+  .score { font-size:clamp(54px, 15vw, 78px); font-weight:900; line-height:1; letter-spacing:-3px; }
+  .swatches { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:520px; }
+  .swatch-wrap { color:#475569; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+  .swatch { height:clamp(130px, 26vh, 220px); margin-top:8px; border-radius:18px; border:2px solid #e2e8f0; }
+  .details { color:#475569; font-size:14px; line-height:1.5; }
+  .result-actions { display:flex; flex-direction:column; gap:10px; width:100%; max-width:320px; margin-top:4px; }
+  #modePicker { flex-direction:column; align-items:center; justify-content:center; text-align:center; background:radial-gradient(circle at 50% 35%, #374151, #111827 65%); }
+  .mode-options { display:flex; flex-direction:column; gap:12px; width:100%; max-width:320px; margin:22px 0; }
+  .mode-btn { padding:17px 20px; border-radius:16px; background:#fff; color:#111827; text-align:left; font-weight:850; font-size:18px; }
+  .mode-btn span { display:block; font-size:12px; color:#64748b; font-weight:500; margin-top:4px; }
+  #leaderboard { flex-direction:column; align-items:center; background:#f8fafc; color:#111827; padding-top:max(34px, env(safe-area-inset-top)); }
+  .leader-head { width:100%; max-width:460px; display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+  .leader-head h2 { margin:0; font-size:29px; }
+  .leader-list { width:100%; max-width:460px; display:flex; flex-direction:column; gap:9px; margin-bottom:22px; }
+  .leader-row { display:grid; grid-template-columns:42px 1fr auto; align-items:center; gap:12px; padding:14px; background:white; border:1px solid #e2e8f0; border-radius:15px; }
+  .leader-rank { width:34px; height:34px; display:grid; place-items:center; border-radius:11px; background:#e2e8f0; font-weight:900; }
+  .leader-row:nth-child(1) .leader-rank { background:#fef3c7; color:#92400e; }
+  .leader-row:nth-child(2) .leader-rank { background:#e2e8f0; color:#334155; }
+  .leader-row:nth-child(3) .leader-rank { background:#ffedd5; color:#9a3412; }
+  .leader-meta { color:#64748b; font-size:12px; margin-top:3px; }
+  .leader-score { font-size:19px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .empty-board { color:#64748b; background:white; border:1px dashed #cbd5e1; border-radius:16px; padding:26px 18px; text-align:center; line-height:1.5; }
+  @media (max-height:650px) {
+    #game { gap:8px; } #preview { min-height:120px; max-height:34svh; }
+    .controls { padding:10px 14px 8px; } .control-row { margin:4px 0 7px; }
+    #result { gap:10px; } .swatch { height:115px; }
+  }
+</style>
+</head>
+<body>
+<section id="menu" class="screen active">
+  <h1>COLOR<br>MATCH</h1>
+  <p class="subtitle">Mira un color, memorízalo y trata de recrearlo usando los controles RGB.</p>
+  <button class="main-btn" id="start">▶ Jugar</button>
+  <div class="best-line">Récord personal: <strong id="menuBest">0</strong> puntos</div>
+  <button class="secondary-btn" id="openBoard" style="margin-top:14px">🏆 Clasificación</button>
+</section>
+
+<section id="modePicker" class="screen">
+  <h2 style="font-size:30px;margin:0">Elige tu modo de color</h2>
+  <p class="subtitle" style="margin:12px 0 0">¿Con qué sistema quieres jugar?</p>
+  <div class="mode-options">
+    <button class="mode-btn" data-mode="RGB">🔴 RGB <span>Rojo · Verde · Azul</span></button>
+    <button class="mode-btn" data-mode="CMYK">🖨️ CMYK <span>Cian · Magenta · Amarillo · Negro</span></button>
+    <button class="mode-btn" data-mode="LAB">🎨 LAB <span>Luminosidad · Eje verde-rojo · Eje azul-amarillo</span></button>
+  </div>
+  <button class="secondary-btn" id="cancelMode">Volver</button>
+</section>
+
+<section id="leaderboard" class="screen">
+  <div class="leader-head">
+    <h2>🏆 Clasificación</h2>
+    <button class="secondary-btn" id="clearBoard" style="padding:10px 13px;font-size:12px">Borrar</button>
+  </div>
+  <div class="leader-list" id="leaderList"></div>
+  <button class="main-btn" id="boardBack">Volver al menú</button>
+</section>
+
+<section id="countdown" class="screen">
+  <div class="hint">¡Memoriza este color!</div>
+  <div id="count">5</div>
+</section>
+
+<section id="game" class="screen">
+  <div class="game-head">Ajusta el color para que coincida</div>
+  <div class="stats">
+    <span>NIVEL <strong id="level">1</strong></span>
+    <span>PUNTOS <strong id="points">0</strong></span>
+    <span>RÉCORD <strong id="best">0</strong></span>
+  </div>
+  <div id="preview" aria-label="Vista previa del color elegido"></div>
+  <div class="controls">
+    <div id="dynamicControls"></div>
+    <button class="check-btn" id="check">Comprobar color</button>
+    <p class="small-note" id="modeNote">Desliza los controles para mezclar colores.</p>
+  </div>
+</section>
+
+<section id="result" class="screen">
+  <h2>¡Resultado!</h2>
+  <div class="score" id="score">0%</div>
+  <div class="swatches">
+    <div class="swatch-wrap">Color original<div class="swatch" id="originalSwatch"></div></div>
+    <div class="swatch-wrap">Tu color<div class="swatch" id="playerSwatch"></div></div>
+  </div>
+  <div class="details" id="details"></div>
+  <div class="result-stats">
+    <div>PARTIDA<strong id="totalPoints">0</strong></div>
+    <div>NIVEL ALCANZADO<strong id="finalLevel">1</strong></div>
+    <div>RÉCORD<strong id="resultBest">0</strong></div>
+  </div>
+  <div class="result-actions">
+    <button class="main-btn" id="again">▶ Siguiente partida</button>
+    <button class="secondary-btn" id="quit">Salir al menú</button>
+  </div>
+</section>
+
+<script>
+(() => {
+  const screens = ['menu','modePicker','leaderboard','countdown','game','result'];
+  const $ = id => document.getElementById(id);
+  let target = [0,0,0], timer = null, level = 1, points = 0, mode = 'RGB';
+  let best = Number(localStorage.getItem('colorMatchBest') || 0);
+  let leaderboard = JSON.parse(localStorage.getItem('colorMatchLeaderboard') || '[]');
+
+  function show(name) {
+    screens.forEach(id => $(id).classList.toggle('active', id === name));
+  }
+  function randomColor() {
+    return [0,0,0].map(() => Math.floor(Math.random() * 256));
+  }
+  function rgb(values) { return `rgb(${values.join(',')})`; }
+  function updateStats() {
+    $('level').textContent = level;
+    $('points').textContent = points;
+    $('best').textContent = best;
+    $('menuBest').textContent = best;
+  }
+  function renderLeaderboard() {
+    leaderboard = JSON.parse(localStorage.getItem('colorMatchLeaderboard') || '[]');
+    const list = $('leaderList');
+    list.innerHTML = '';
+    if (!leaderboard.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-board';
+      empty.textContent = 'Todavía no hay puntuaciones. ¡Juega una partida para inaugurar la clasificación!';
+      list.appendChild(empty);
+      return;
+    }
+    leaderboard.slice(0, 10).forEach((entry, index) => {
+      const row = document.createElement('div');
+      row.className = 'leader-row';
+      const rank = document.createElement('div');
+      rank.className = 'leader-rank';
+      rank.textContent = index + 1;
+      const info = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = entry.points + ' puntos';
+      const meta = document.createElement('div');
+      meta.className = 'leader-meta';
+      meta.textContent = 'Nivel ' + entry.level + ' · ' + entry.date;
+      info.append(title, meta);
+      const score = document.createElement('div');
+      score.className = 'leader-score';
+      score.textContent = entry.accuracy + '%';
+      row.append(rank, info, score);
+      list.appendChild(row);
+    });
+  }
+  function saveLeaderboard(accuracy) {
+    leaderboard.push({
+      points,
+      level,
+      accuracy,
+      date: new Date().toLocaleDateString('es-ES')
+    });
+    leaderboard.sort((a, b) => b.points - a.points || b.accuracy - a.accuracy);
+    leaderboard = leaderboard.slice(0, 10);
+    localStorage.setItem('colorMatchLeaderboard', JSON.stringify(leaderboard));
+  }
+  function viewingSeconds() {
+    // Cada tres niveles se reduce el tiempo de memorización, hasta un mínimo de 2 s.
+    return Math.max(2, 5 - Math.floor((level - 1) / 3));
+  }
+  const modeConfigs = {
+    RGB: [
+      {id:'r', label:'R', name:'Rojo', min:0, max:100, value:50, color:'#ef4444'},
+      {id:'g', label:'G', name:'Verde', min:0, max:100, value:50, color:'#22c55e'},
+      {id:'b', label:'B', name:'Azul', min:0, max:100, value:50, color:'#3b82f6'}
+    ],
+    CMYK: [
+      {id:'c', label:'C', name:'Cian', min:0, max:100, value:50, color:'#06b6d4'},
+      {id:'m', label:'M', name:'Magenta', min:0, max:100, value:50, color:'#d946ef'},
+      {id:'y', label:'Y', name:'Amarillo', min:0, max:100, value:50, color:'#eab308'},
+      {id:'k', label:'K', name:'Negro', min:0, max:100, value:50, color:'#475569'}
+    ],
+    LAB: [
+      {id:'l', label:'L*', name:'Luminosidad', min:0, max:100, value:50, color:'#64748b'},
+      {id:'a', label:'a*', name:'Verde ↔ Rojo', min:-128, max:127, value:0, color:'#d9466f'},
+      {id:'bb', label:'b*', name:'Azul ↔ Amarillo', min:-128, max:127, value:0, color:'#ca9a22'}
+    ]
+  };
+
+  function renderControls() {
+    const host = $('dynamicControls');
+    host.innerHTML = '';
+    modeConfigs[mode].forEach(ch => {
+      const row = document.createElement('div');
+      row.className = 'control-row';
+      const label = document.createElement('span');
+      label.className = 'channel';
+      label.textContent = ch.label;
+      label.style.color = ch.color;
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.id = 'channel_' + ch.id;
+      slider.min = ch.min;
+      slider.max = ch.max;
+      slider.value = ch.value;
+      slider.setAttribute('aria-label', ch.name);
+      slider.style.setProperty('--track-color', ch.color);
+      slider.addEventListener('input', updatePreview);
+      const value = document.createElement('span');
+      value.className = 'value';
+      value.id = 'value_' + ch.id;
+      value.textContent = ch.value;
+      row.append(label, slider, value);
+      host.appendChild(row);
+    });
+    $('modeNote').textContent = mode === 'RGB'
+      ? 'Mezcla luz roja, verde y azul.'
+      : mode === 'CMYK'
+      ? 'Mezcla cian, magenta, amarillo y tinta negra.'
+      : 'Ajusta luminosidad y los dos ejes cromáticos CIE LAB.';
+    updatePreview();
+  }
+
+  function labToRgb(L, a, b) {
+    const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200;
+    const delta = 6 / 29;
+    const inv = t => t > delta ? t*t*t : 3*delta*delta*(t - 4/29);
+    let x = 0.95047 * inv(fx), y = inv(fy), z = 1.08883 * inv(fz);
+    let r =  3.2404542*x - 1.5371385*y - 0.4985314*z;
+    let g = -0.9692660*x + 1.8760108*y + 0.0415560*z;
+    let bl=  0.0556434*x - 0.2040259*y + 1.0572252*z;
+    const gamma = v => v <= 0.0031308 ? 12.92*v : 1.055*Math.pow(Math.max(0,v),1/2.4)-0.055;
+    return [r,g,bl].map(v => Math.max(0, Math.min(255, Math.round(gamma(v)*255))));
+  }
+
+  function playerColor() {
+    const vals = {};
+    modeConfigs[mode].forEach(ch => vals[ch.id] = Number($('channel_' + ch.id).value));
+    if (mode === 'RGB') return [vals.r, vals.g, vals.b].map(v => Math.round(v * 2.55));
+    if (mode === 'CMYK') {
+      const c=vals.c/100, m=vals.m/100, y=vals.y/100, k=vals.k/100;
+      return [
+        255*(1-c)*(1-k),
+        255*(1-m)*(1-k),
+        255*(1-y)*(1-k)
+      ].map(v => Math.round(v));
+    }
+    return labToRgb(vals.l, vals.a, vals.bb);
+  }
+
+  function startRound() {
+    clearInterval(timer);
+    target = randomColor();
+    $('countdown').style.setProperty('--target', rgb(target));
+    show('countdown');
+    let remaining = viewingSeconds();
+    $('count').textContent = remaining;
+    $('countdown').querySelector('.hint').textContent =
+      `Nivel ${level} · ¡Memoriza este color!`;
+    timer = setInterval(() => {
+      remaining--;
+      if (remaining > 0) $('count').textContent = remaining;
+      else {
+        clearInterval(timer);
+        renderControls();
+        updateStats();
+        show('game');
+      }
+    }, 1000);
+  }
+
+  function updatePreview() {
+    modeConfigs[mode].forEach(ch => {
+      const slider = $('channel_' + ch.id);
+      if (!slider) return;
+      const pct = ((Number(slider.value) - ch.min) / (ch.max - ch.min)) * 100;
+      slider.style.setProperty('--fill', pct + '%');
+      $('value_' + ch.id).textContent = slider.value;
+    });
+    $('preview').style.background = rgb(playerColor());
+  }
+  function check() {
+    const chosen = playerColor();
+    const distance = Math.sqrt(target.reduce((sum, v, i) => sum + Math.pow(v - chosen[i], 2), 0));
+    const maxDistance = Math.sqrt(3 * 255 * 255);
+    const accuracy = Math.max(0, Math.round((1 - distance / maxDistance) * 100));
+
+    // Los puntos premian la precisión y aumentan ligeramente con el nivel.
+    const earned = Math.round(accuracy * (1 + (level - 1) * 0.1));
+    points += earned;
+    if (points > best) {
+      best = points;
+      localStorage.setItem('colorMatchBest', String(best));
+    }
+
+    saveLeaderboard(accuracy);
+    $('score').textContent = accuracy + '%';
+    $('originalSwatch').style.background = rgb(target);
+    $('playerSwatch').style.background = rgb(chosen);
+    $('details').textContent =
+      `Modo ${mode} · Acierto: ${accuracy}% · +${earned} puntos · Original: ${rgb(target)} · Tu color: ${rgb(chosen)}`;
+    $('totalPoints').textContent = points;
+    $('finalLevel').textContent = level;
+    $('resultBest').textContent = best;
+    updateStats();
+    show('result');
+  }
+  $('openBoard').addEventListener('click', () => {
+    renderLeaderboard();
+    show('leaderboard');
+  });
+  $('boardBack').addEventListener('click', () => show('menu'));
+  $('clearBoard').addEventListener('click', () => {
+    if (confirm('¿Seguro que quieres borrar las 10 mejores puntuaciones?')) {
+      leaderboard = [];
+      localStorage.removeItem('colorMatchLeaderboard');
+      renderLeaderboard();
+    }
+  });
+  $('start').addEventListener('click', () => show('modePicker'));
+  $('cancelMode').addEventListener('click', () => show('menu'));
+  document.querySelectorAll('[data-mode]').forEach(button => {
+    button.addEventListener('click', () => {
+      mode = button.dataset.mode;
+      level = 1;
+      points = 0;
+      updateStats();
+      startRound();
+    });
+  });
+  $('again').addEventListener('click', () => {
+    level++;
+    startRound();
+  });
+  $('quit').addEventListener('click', () => {
+    clearInterval(timer);
+    updateStats();
+    show('menu');
+  });
+  $('check').addEventListener('click', check);
+  updateStats();
+})();
+</script>
+</body>
+</html>
